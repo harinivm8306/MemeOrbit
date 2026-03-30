@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MemeOrbit | The 3D Meme Galaxy</title>
+    <meta name="description" content="An interactive 3D meme galaxy where topics transform into orbiting comedy.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&family=Space+Grotesk:wght@300;500;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #ff007a;
+            --secondary: #00f2ff;
+            --accent: #7000ff;
+            --glass: rgba(255, 255, 255, 0.08);
+            --bg: #050505;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            z-index: 10;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            background: radial-gradient(circle at center, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: -2px;
+            filter: drop-shadow(0 0 10px rgba(255, 0, 122, 0.3));
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .hud-btn {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: white;
+            padding: 0.8rem 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .hud-btn:hover {
+            transform: translateY(-3px);
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--secondary);
+            box-shadow: 0 5px 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .footer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            pointer-events: auto;
+        }
+
+        .input-group {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 0.6rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            transition: transform 0.3s ease;
+        }
+
+        .input-group:focus-within {
+            transform: scale(1.02);
+            border-color: var(--primary);
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 1rem 1.5rem;
+            font-size: 1.1rem;
+            width: 100%;
+            outline: none;
+            font-family: inherit;
+        }
+
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .generate-btn {
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+            border: none;
+            color: white;
+            padding: 0 2.5rem;
+            border-radius: 18px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: 0.4s;
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.9rem;
+        }
+
+        .generate-btn:hover {
+            transform: translateX(3px);
+            box-shadow: 0 0 30px rgba(255, 0, 122, 0.4);
+        }
+
+        .instructions {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        /* Loading Spinner */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.8s ease;
+        }
+
+        .spinner {
+            width: 70px;
+            height: 70px;
+            position: relative;
+        }
+
+        .spinner:before,
+        .spinner:after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 4px solid transparent;
+            border-top-color: var(--primary);
+            animation: spin 1.5s linear infinite;
+        }
+
+        .spinner:after {
+            border-top-color: var(--secondary);
+            animation: spin 1s linear reverse infinite;
+            scale: 0.7;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            .overlay {
+                padding: 1.5rem;
+            }
+
+            h1 {
+                font-size: 1.8rem;
+            }
+
+            .hud-btn span:last-child {
+                display: none;
+            }
+
+            .input-group {
+                flex-direction: column;
+                border-radius: 20px;
+            }
+
+            .generate-btn {
+                padding: 1rem;
+                width: 100%;
+                border-radius: 15px;
+                margin-top: 0.5rem;
+            }
+
+            .controls {
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p style="margin-top: 2rem; letter-spacing: 5px; font-weight: 300;">INITIALIZING ORBIT...</p>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div class="overlay">
+        <div class="header">
+            <h1 id="title-anim">MemeOrbit</h1>
+            <div class="controls">
+                <button class="hud-btn" id="music-toggle">
+                    <span id="music-icon">🔇</span>
+                    <span>Music</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p class="instructions">Swipe to rotate &nbsp; | &nbsp; Click to explode</p>
+            <form class="input-group" id="generate-form">
+                <input type="text" id="topic-input" placeholder="Warp to a topic... (e.g. Cats, AI, Coffee)" required
+                    maxlength="25">
+                <button type="submit" class="generate-btn">Spawn Memes</button>
+            </form>
+        </div>
+    </div>
+
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Three.js Libraries -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- Configuration & State ---
+        const config = {
+            cardCount: 5,
+            orbitRadius: 10,
+            orbitSpeed: 0.005,
+            explosionParticles: 40
+        };
+
+        const memeTemplates = [
+            "When {topic} is life but so is sleep.",
+            "POV: Trying to explain {topic} to your parents.",
+            "That face you make when the {topic} is just right.",
+            "Me: I should work on {topic}. Also me: 5 hours of doomscrolling.",
+            "Wait, it's all {topic}? Always has been.",
+            "Nobody:\nAbsolutely nobody:\nMe talking about {topic}:",
+            "Why is {topic} like this?",
+            "1% {topic}, 99% chaos."
+        ];
+
+        let scene, camera, renderer, particles, orbitGroup;
+        let isOrbiting = true;
+        let musicPlaying = false;
+        let targetRotationX = 0, targetRotationY = 0;
+        let currentRotationX = 0, currentRotationY = 0;
+        let touchStartX = 0, touchStartY = 0;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // --- Initialization ---
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050505);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 18;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const pointLight = new THREE.PointLight(0x00f2ff, 1.5);
+            pointLight.position.set(10, 10, 10);
+            scene.add(pointLight);
+
+            const purpleLight = new THREE.PointLight(0xff007a, 1.5);
+            purpleLight.position.set(-10, -10, 10);
+            scene.add(purpleLight);
+
+            createBackground();
+            createOrbitGroup();
+
+            // Initial generation
+            generateCards("Memes");
+
+            animate();
+
+            // Hide Loader
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = 0;
+                setTimeout(() => document.getElementById('loader').style.display = 'none', 800);
+            }, 1500);
+        }
+
+        function createBackground() {
+            const starGeometry = new THREE.BufferGeometry();
+            const starCount = 3000;
+            const posArray = new Float32Array(starCount * 3);
+
+            for (let i = 0; i < starCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 120;
+            }
+
+            starGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const starMaterial = new THREE.PointsMaterial({
+                size: 0.08,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            particles = new THREE.Points(starGeometry, starMaterial);
+            scene.add(particles);
+        }
+
+        function createOrbitGroup() {
+            orbitGroup = new THREE.Group();
+            scene.add(orbitGroup);
+        }
+
+        // --- Generation Logic ---
+        async function generateCards(topic) {
+            // Remove existing cards with fade out if possible, or just clear
+            while (orbitGroup.children.length > 0) {
+                const child = orbitGroup.children[0];
+                orbitGroup.remove(child);
+            }
+
+            for (let i = 0; i < config.cardCount; i++) {
+                const angle = (i / config.cardCount) * Math.PI * 2;
+
+                // Using unsplash random image
+                const imgUrl = `https://picsum.photos/seed/${Math.random()}/600/600`;
+                const memeText = memeTemplates[Math.floor(Math.random() * memeTemplates.length)].replace("{topic}", topic);
+
+                const cardGroup = new THREE.Group();
+                cardGroup.position.set(
+                    Math.cos(angle) * config.orbitRadius,
+                    (Math.random() - 0.5) * 4,
+                    Math.sin(angle) * config.orbitRadius
+                );
+
+                // Texture Loading
+                const texture = await new THREE.TextureLoader().loadAsync(imgUrl);
+
+                // Card Mesh
+                const geometry = new THREE.PlaneGeometry(4, 5);
+                const material = new THREE.MeshPhongMaterial({
+                    map: texture,
+                    side: THREE.DoubleSide,
+                    shininess: 80
+                });
+                const card = new THREE.Mesh(geometry, material);
+
+                // Text Overlay (Canvas Texture)
+                const textCanvas = document.createElement('canvas');
+                textCanvas.width = 512;
+                textCanvas.height = 180;
+                const tCtx = textCanvas.getContext('2d');
+
+                // Wait for fonts to be ready before drawing
+                await document.fonts.ready;
+
+                // Glass effect for text box
+                tCtx.fillStyle = 'rgba(0,0,0,0.9)';
+                tCtx.fillRect(0, 0, 512, 180);
+                tCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+                tCtx.lineWidth = 14;
+                tCtx.strokeRect(0, 0, 512, 180);
+
+                tCtx.fillStyle = '#ffffff';
+                tCtx.font = 'bold 36px Outfit, sans-serif';
+                tCtx.textAlign = 'center';
+                tCtx.textBaseline = 'middle';
+
+                const lines = wrapText(tCtx, memeText.toUpperCase(), 440);
+                const lineHeight = 44;
+                const totalTextHeight = lines.length * lineHeight;
+                const startY = (180 - totalTextHeight) / 2 + lineHeight / 2;
+
+                lines.forEach((line, idx) => {
+                    tCtx.fillText(line.trim(), 256, startY + (idx * lineHeight));
+                });
+
+                const textTexture = new THREE.CanvasTexture(textCanvas);
+                const textGeo = new THREE.PlaneGeometry(4, 1.4);
+                const textMat = new THREE.MeshBasicMaterial({ map: textTexture, transparent: true });
+                const textMesh = new THREE.Mesh(textGeo, textMat);
+                textMesh.position.y = -1.7;
+                textMesh.position.z = 0.05;
+
+                card.add(textMesh);
+                cardGroup.add(card);
+
+                cardGroup.userData = {
+                    originalAngle: angle,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+
+                orbitGroup.add(cardGroup);
+            }
+        }
+
+        function wrapText(ctx, text, maxWidth) {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = words[0];
+            for (let i = 1; i < words.length; i++) {
+                const word = words[i];
+                const width = ctx.measureText(currentLine + " " + word).width;
+                if (width < maxWidth) {
+                    currentLine += " " + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                }
+            }
+            lines.push(currentLine);
+            return lines;
+        }
+
+        // --- Explosion Logic ---
+        function explode(target) {
+            const position = new THREE.Vector3();
+            target.getWorldPosition(position);
+
+            const count = config.explosionParticles;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const vel = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+
+            for (let i = 0; i < count; i++) {
+                pos[i * 3] = position.x;
+                pos[i * 3 + 1] = position.y;
+                pos[i * 3 + 2] = position.z;
+
+                vel[i * 3] = (Math.random() - 0.5) * 0.4;
+                vel[i * 3 + 1] = (Math.random() - 0.5) * 0.4;
+                vel[i * 3 + 2] = (Math.random() - 0.5) * 0.4;
+
+                colors[i * 3] = Math.random();
+                colors[i * 3 + 1] = Math.random();
+                colors[i * 3 + 2] = Math.random();
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.15,
+                vertexColors: true,
+                transparent: true,
+                blending: THREE.AdditiveBlending
+            });
+            const pSystem = new THREE.Points(geo, mat);
+            scene.add(pSystem);
+
+            // Removing original
+            orbitGroup.remove(target.parent);
+
+            // Explosion Animation
+            let life = 1.0;
+            const tick = () => {
+                life -= 0.02;
+                const pArr = geo.attributes.position.array;
+                for (let i = 0; i < count; i++) {
+                    pArr[i * 3] += vel[i * 3];
+                    pArr[i * 3 + 1] += vel[i * 3 + 1];
+                    pArr[i * 3 + 2] += vel[i * 3 + 2];
+                }
+                geo.attributes.position.needsUpdate = true;
+                mat.opacity = life;
+
+                if (life > 0) requestAnimationFrame(tick);
+                else {
+                    scene.remove(pSystem);
+                    geo.dispose();
+                    mat.dispose();
+                }
+            };
+            tick();
+        }
+
+        // --- Main Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            if (isOrbiting) {
+                currentRotationY += (targetRotationY - currentRotationY) * 0.05;
+                currentRotationX += (targetRotationX - currentRotationX) * 0.05;
+
+                orbitGroup.rotation.y += config.orbitSpeed + currentRotationY;
+                orbitGroup.rotation.x = currentRotationX;
+            }
+
+            // Cards floating and facing camera
+            orbitGroup.children.forEach(group => {
+                const data = group.userData;
+                group.position.y += Math.sin(time * 2 + data.floatOffset) * 0.005;
+                group.lookAt(camera.position);
+            });
+
+            // Particles rotation
+            particles.rotation.y += 0.0003;
+            particles.rotation.x += 0.0001;
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Interaction Handlers ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Click interaction
+        window.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'CANVAS') return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(orbitGroup.children, true);
+
+            if (intersects.length > 0) {
+                explode(intersects[0].object);
+            }
+        });
+
+        // Touch support
+        window.addEventListener('touchstart', e => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', e => {
+            const deltaX = (e.touches[0].clientX - touchStartX) * 0.005;
+            const deltaY = (e.touches[0].clientY - touchStartY) * 0.005;
+            targetRotationY = deltaX;
+            targetRotationX = deltaY;
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            targetRotationY = 0;
+            targetRotationX = 0;
+        }, { passive: true });
+
+        // Form handler
+        document.getElementById('generate-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const topic = document.getElementById('topic-input').value;
+            generateCards(topic);
+        });
+
+        // Music toggle
+        document.getElementById('music-toggle').addEventListener('click', () => {
+            const audio = document.getElementById('bg-music');
+            if (musicPlaying) {
+                audio.pause();
+                document.getElementById('music-icon').innerText = '🔇';
+            } else {
+                audio.play();
+                document.getElementById('music-icon').innerText = '🎵';
+            }
+            musicPlaying = !musicPlaying;
+        });
+
+        init();
+    </script>
+</body>
+
+</html>
